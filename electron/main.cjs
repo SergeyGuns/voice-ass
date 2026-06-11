@@ -1,0 +1,56 @@
+// electron/main.cjs — Electron main process
+
+const { app, BrowserWindow, ipcMain } = require('electron');
+const path = require('path');
+
+let mainWindow = null;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 900,
+    height: 700,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+    title: 'Voice Agent OS',
+  });
+
+  // In dev, load from local server; in prod, load bundled files
+  if (process.env.DEV === 'true') {
+    mainWindow.loadURL('http://localhost:3000');
+  } else {
+    mainWindow.loadFile(path.join(__dirname, 'renderer/index.html'));
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+app.whenReady().then(createWindow);
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow();
+});
+
+// IPC handlers
+ipcMain.handle('voice:start', async () => {
+  // TODO: Start voice capture
+  return { status: 'started' };
+});
+
+ipcMain.handle('voice:stop', async () => {
+  // TODO: Stop voice capture
+  return { status: 'stopped' };
+});
+
+ipcMain.handle('chat:send', async (event, message) => {
+  // TODO: Send to voice pipeline
+  return { status: 'sent', message };
+});

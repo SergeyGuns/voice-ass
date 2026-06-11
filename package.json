@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "description": "Voice Agent OS — multimodal multi-agent voice assistant",
   "type": "module",
-  "main": "electron/main.js",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "node --watch src/index.ts",
     "start": "electron .",
     "build": "tsc",
-    "test": "node --test tests/**/*.test.ts"
+    "test": "npx tsx --test tests/core/*.test.ts tests/integration/*.test.ts tests/voice/*.test.ts"
   },
   "dependencies": {
     "form-data": "^4.0.5",
