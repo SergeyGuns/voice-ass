@@ -10,9 +10,11 @@ export interface LocalBackendConfig {
 // STT client for local Whisper backend
 export class LocalSTT {
   private baseUrl: string;
+  private language: string;
 
-  constructor(config: LocalBackendConfig) {
+  constructor(config: LocalBackendConfig & { language?: string }) {
     this.baseUrl = config.baseUrl.replace(/\/$/, '');
+    this.language = config.language || 'ru';
   }
 
   async transcribe(audio: Buffer, mimeType: string = 'audio/webm'): Promise<TranscriptionResult> {
@@ -23,6 +25,7 @@ export class LocalSTT {
 
     const formData = new FormData();
     formData.append('audio', new Blob([new Uint8Array(wavBuffer)], { type: 'audio/wav' }), 'audio.wav');
+    formData.append('language', this.language);
 
     const response = await fetch(`${this.baseUrl}/stt`, {
       method: 'POST',

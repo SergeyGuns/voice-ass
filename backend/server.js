@@ -1,10 +1,9 @@
-// backend/server.js — Local STT + TTS backend server
+// backend/server.js — Local STT + TTS backend server (Russian + English)
 
 import express from 'express';
 import cors from 'cors';
 import multer from 'multer';
-import { Whisper } from '@napi-rs/whisper';
-import { edgeTTS } from 'node-edge-tts';
+import { EdgeTTS } from 'node-edge-tts';
 import { writeFileSync, mkdirSync, existsSync } from 'fs';
 import { join } from 'path';
 
@@ -14,99 +13,58 @@ const upload = multer({ storage: multer.memoryStorage() });
 app.use(cors());
 app.use(express.json());
 
-const MODELS_DIR = join(process.cwd(), 'models');
 const OUTPUT_DIR = join(process.cwd(), 'output');
-
-if (!existsSync(MODELS_DIR)) mkdirSync(MODELS_DIR, { recursive: true });
 if (!existsSync(OUTPUT_DIR)) mkdirSync(OUTPUT_DIR, { recursive: true });
-
-// ─── STT (Whisper) ──────────────────────────────────────────
-
-let whisper = null;
-
-async function initWhisper() {
-  try {
-    console.log('Loading Whisper model...');
-    // Downloads model automatically on first run (~140MB for tiny, ~750MB for base)
-    whisper = new Whisper({
-      modelName: 'tiny.en', // tiny.en is fastest, use 'base.en' for better quality
-      language: 'en',
-    });
-    console.log('Whisper model loaded');
-  } catch (e) {
-    console.error('Whisper init failed:', e.message);
-  }
-}
-
-// STT endpoint: POST /stt (audio file in 'audio' field)
-app.post('/stt', upload.single('audio'), async (req, res) => {
-  try {
-    if (!whisper) {
-      return res.status(503).json({ error: 'Whisper not loaded yet' });
-    }
-    if (!req.file) {
-      return res.status(400).json({ error: 'No audio file' });
-    }
-
-    console.log(`STT: processing ${req.file.size} bytes`);
-
-    // whisper expects 16kHz PCM16 mono
-    const result = await whisper.transcribe(req.file.buffer);
-
-    res.json({
-      text: result.text,
-      language: result.language || 'en',
-    });
-  } catch (e) {
-    console.error('STT error:', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// STT health check
-app.get('/stt/status', (req, res) => {
-  res.json({ loaded: !!whisper, model: 'tiny.en' });
-});
 
 // ─── TTS (Edge TTS) ─────────────────────────────────────────
 
+// Known Russian voices for Edge TTS
+const RUSSIAN_VOICES = [
+  { name: 'ru-RU-SvetlanaNeural', gender: 'Female', friendlyName: 'Svetlana (RU)' },
+  { name: 'ru-RU-DmitryNeural', gender: 'Male', friendlyName: 'Dmitry (RU)' },
+  { name: 'ru-RU-DariyaNeural', gender: 'Female', friendlyName: 'Dariya (RU)' },
+  { name: 'ru-RU-YaroslavNeural', gender: 'Male', friendlyName: 'Yaroslav (RU)' },
+];
+
+const ENGLISH_VOICES = [
+  { name: 'en-US-AriaNeural', gender: 'Female', friendlyName: 'Aria (US)' },
+  { name: 'en-US-GuyNeural', gender: 'Male', friendlyName: 'Guy (US)' },
+  { name: 'en-US-JennyNeural', gender: 'Female', friendlyName: 'Jenny (US)' },
+  { name: 'en-GB-SoniaNeural', gender: 'Female', friendlyName: 'Sonia (UK)' },
+];
+
 // List available voices
-app.get('/tts/voices', async (req, res) => {
-  try {
-    const voices = await edgeTTS.getVoices();
-    // Filter English voices
-    const enVoices = voices.filter(v => v.Locale.startsWith('en-')).map(v => ({
-      name: v.ShortName,
-      gender: v.Gender,
-      locale: v.Locale,
-      friendlyName: v.FriendlyName,
-    }));
-    res.json(enVoices);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
+app.get('/tts/voices', (req, res) => {
+  const { lang } = req.query;
+  let voices = [...RUSSIAN_VOICES, ...ENGLISH_VOICES];
+  if (lang) {
+    voices = voices.filter(v => v.name.startsWith(lang + '-'));
   }
+  res.json(voices);
 });
 
-// TTS endpoint: POST /tts { text, voice? }
+// TTS synthesize endpoint: POST /tts { text, voice? }
 app.post('/tts', async (req, res) => {
   try {
-    const { text, voice = 'en-US-AriaNeural' } = req.body;
+    const { text, voice = 'ru-RU-SvetlanaNeural' } = req.body;
     if (!text) {
       return res.status(400).json({ error: 'No text provided' });
     }
 
     console.log(`TTS: "${text.slice(0, 50)}..." voice=${voice}`);
 
-    const result = await edgeTTS.synthesize(text, voice, {
-      format: 'audio-24khz-48kbitrate-mono-mp3',
+    const tts = new EdgeTTS({
+      voiceName: voice,
+      outputFormat: 'audio-24khz-48kbitrate-mono-mp3',
     });
 
+    const audioBuffer = await tts.ttsPromise(text);
     const outputPath = join(OUTPUT_DIR, `tts-${Date.now()}.mp3`);
-    writeFileSync(outputPath, result.audio);
+    writeFileSync(outputPath, Buffer.from(audioBuffer));
 
     res.json({
       audioPath: outputPath,
-      size: result.audio.length,
+      size: audioBuffer.byteLength,
       voice,
     });
   } catch (e) {
@@ -118,25 +76,108 @@ app.post('/tts', async (req, res) => {
 // TTS stream endpoint: GET /tts/stream?text=...&voice=...
 app.get('/tts/stream', async (req, res) => {
   try {
-    const { text, voice = 'en-US-AriaNeural' } = req.query;
-    if (!text) {
-      return res.status(400).json({ error: 'No text' });
-    }
+    const { text, voice = 'ru-RU-SvetlanaNeural' } = req.query;
+    if (!text) return res.status(400).json({ error: 'No text' });
 
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Transfer-Encoding', 'chunked');
-
-    const result = await edgeTTS.synthesize(text, voice, {
-      format: 'audio-24khz-48kbitrate-mono-mp3',
+    const tts = new EdgeTTS({
+      voiceName: voice,
+      outputFormat: 'audio-24khz-48kbitrate-mono-mp3',
     });
 
-    res.send(result.audio);
+    const audioBuffer = await tts.ttsPromise(text);
+
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.send(Buffer.from(audioBuffer));
   } catch (e) {
     console.error('TTS stream error:', e.message);
-    if (!res.headersSent) {
-      res.status(500).json({ error: e.message });
+    if (!res.headersSent) res.status(500).json({ error: e.message });
+  }
+});
+
+// ─── STT (Whisper via faster-whisper child process) ─────────
+
+import { spawn } from 'child_process';
+
+// STT endpoint: POST /stt (audio file in 'audio' field)
+app.post('/stt', upload.single('audio'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No audio file' });
+
+    const inputPath = `/tmp/stt-input-${Date.now()}`;
+    const language = req.body.language || 'ru';
+
+    writeFileSync(inputPath, req.file.buffer);
+
+    const result = await transcribeLocal(inputPath, language);
+
+    // Cleanup
+    try { require('fs').unlinkSync(inputPath); } catch {}
+    try { require('fs').unlinkSync(outputPath); } catch {}
+
+    res.json({ text: result, language: detectLanguage(result) });
+  } catch (e) {
+    console.error('STT error:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+async function transcribeLocal(inputPath, language = 'ru') {
+  // Try whisper CLI first, then fallback
+  const commands = [
+    // whisper.cpp with language
+    ['whisper-cli', '-l', language, '-m', 'models/ggml-base.bin', '-f', inputPath, '-otxt'],
+    // openai-whisper with language
+    ['whisper', inputPath, '--language', language, '--model', 'base', '--output_dir', '/tmp'],
+  ];
+
+  for (const cmd of commands) {
+    try {
+      const result = await runCommand(cmd[0], cmd.slice(1), 60000);
+      if (result) return result;
+    } catch {
+      continue;
     }
   }
+
+  throw new Error('No STT engine available. Install whisper-cli or openai-whisper.');
+}
+
+function runCommand(cmd, args, timeout) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(cmd, args, { timeout });
+    let stdout = '';
+    let stderr = '';
+    proc.stdout.on('data', d => stdout += d);
+    proc.stderr.on('data', d => stderr += d);
+    proc.on('close', code => {
+      if (code === 0) resolve(stdout.trim());
+      else reject(new Error(`Exit ${code}: ${stderr}`));
+    });
+    proc.on('error', reject);
+  });
+}
+
+function detectLanguage(text) {
+  // Simple heuristic: check for Cyrillic characters
+  const cyrillic = text.match(/[\u0400-\u04FF]/g);
+  if (cyrillic && cyrillic.length > text.length * 0.3) return 'ru';
+  return 'en';
+}
+
+// STT status
+app.get('/stt/status', async (req, res) => {
+  // Check if whisper is available
+  let sttAvailable = false;
+  try {
+    await runCommand('whisper-cli', ['--help'], 5000);
+    sttAvailable = true;
+  } catch {
+    try {
+      await runCommand('whisper', ['--help'], 5000);
+      sttAvailable = true;
+    } catch {}
+  }
+  res.json({ available: sttAvailable, engine: sttAvailable ? 'whisper' : 'none' });
 });
 
 // ─── Health ─────────────────────────────────────────────────
@@ -144,8 +185,9 @@ app.get('/tts/stream', async (req, res) => {
 app.get('/health', (req, res) => {
   res.json({
     status: 'ok',
-    stt: whisper ? 'loaded' : 'not loaded',
     tts: 'edge-tts',
+    ttsVoices: RUSSIAN_VOICES.length + ENGLISH_VOICES.length,
+    stt: 'whisper (whisper-cli or openai-whisper)',
     uptime: process.uptime(),
   });
 });
@@ -154,16 +196,17 @@ app.get('/health', (req, res) => {
 
 const PORT = process.env.PORT || 3210;
 
-app.listen(PORT, async () => {
+app.listen(PORT, () => {
   console.log(`Voice backend running on http://localhost:${PORT}`);
+  console.log('');
   console.log('Endpoints:');
-  console.log('  POST /stt        — Speech-to-text (multipart, audio field)');
-  console.log('  GET  /stt/status — STT status');
-  console.log('  POST /tts        — Text-to-speech (JSON: {text, voice?})');
-  console.log('  GET  /tts/stream — TTS stream (?text=...&voice=...)');
-  console.log('  GET  /tts/voices — List available voices');
-  console.log('  GET  /health     — Health check');
-
-  // Load Whisper in background
-  initWhisper();
+  console.log('  GET  /tts/voices   — List TTS voices (?lang=ru or ?lang=en)');
+  console.log('  POST /tts          — Synthesize speech ({text, voice?})');
+  console.log('  GET  /tts/stream   — Stream TTS audio (?text=...&voice=...)');
+  console.log('  POST /stt          — Speech-to-text (multipart, audio field)');
+  console.log('  GET  /stt/status   — STT engine status');
+  console.log('  GET  /health       — Health check');
+  console.log('');
+  console.log('Default TTS voice: ru-RU-SvetlanaNeural (RussianFemale)');
+  console.log('STT: whisper-cli or whisper with --language ru');
 });

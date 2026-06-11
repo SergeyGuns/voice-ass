@@ -65,7 +65,7 @@ import { LocalSTT, LocalTTS } from './voice/local-backend.js';
 
 const localBackend = process.env.LOCAL_VOICE_BACKEND || 'http://localhost:3210';
 const localStt = new LocalSTT({ baseUrl: localBackend });
-const localTts = new LocalTTS({ baseUrl: localBackend, voice: 'en-US-AriaNeural' });
+const localTts = new LocalTTS({ baseUrl: localBackend, voice: 'ru-RU-SvetlanaNeural' });
 
 // Check if local backend is available, otherwise fall back to API keys
 localStt.isAvailable().then(async (localAvailable) => {
