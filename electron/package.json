@@ -1,0 +1,6 @@
+{
+  "main": "electron/main.cjs",
+  "name": "voice-ass",
+  "version": "1.0.0",
+  "description": "Voice Agent OS"
+}

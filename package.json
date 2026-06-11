@@ -1,0 +1,27 @@
+{
+  "name": "voice-ass",
+  "version": "1.0.0",
+  "description": "Voice Agent OS — multimodal multi-agent voice assistant",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "start": "electron .",
+    "build": "tsc",
+    "test": "node --test tests/**/*.test.ts"
+  },
+  "dependencies": {
+    "pino": "^9.6.0",
+    "pino-pretty": "^13.0.0",
+    "playwright": "^1.50.0",
+    "openai": "^4.70.0",
+    "lunr": "^2.3.9",
+    "lunr-languages": "^1.14.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/node": "^22.10.0",
+    "@types/lunr": "^2.3.7",
+    "electron": "^34.0.0"
+  }
+}
