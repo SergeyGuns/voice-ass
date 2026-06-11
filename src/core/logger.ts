@@ -1,8 +1,8 @@
 // src/core/logger.ts — Pino-based multi-level logging
 
 import pino from 'pino';
-import path from 'path';
-import fs from 'fs';
+import path from 'node:path';
+import fs from 'node:fs';
 
 const LOG_DIR = path.join(process.cwd(), 'logs');
 
@@ -12,12 +12,10 @@ export function createLogger(level: string = 'INFO'): pino.Logger {
   const isDebug = level === 'DEBUG';
 
   if (!isDebug) {
-    // Non-debug: console only
     logger = pino({ level: 'info' });
     return logger;
   }
 
-  // Debug: file + console
   if (!fs.existsSync(LOG_DIR)) {
     fs.mkdirSync(LOG_DIR, { recursive: true });
   }

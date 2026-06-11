@@ -28,6 +28,17 @@ export type EventType =
   | 'agent:done'
   | 'agent:stop'
   | 'agent:needs-human'
+  // Agent-specific
+  | 'agent:os:command'
+  | 'agent:os:result'
+  | 'agent:web:navigate'
+  | 'agent:web:action'
+  | 'agent:web:extract'
+  | 'agent:info:query'
+  | 'agent:info:response'
+  | 'agent:error:handle'
+  | 'agent:error:recovered'
+  | 'agent:error:fatal'
   // Memory
   | 'memory:session:load'
   | 'memory:session:save'

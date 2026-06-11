@@ -1,109 +1,99 @@
-# Delta for Agents
+# Delta for Agent Framework
 
 ## ADDED Requirements
 
-### Requirement: Agent Interface Standardization
-All agents SHALL implement the unified `Agent` interface with `execute()`, `stop()`, and `health()` methods. Each agent emits typed events through the EventRouter.
+### Requirement: Agent Interface
+All agents SHALL implement the unified `Agent` interface.
+
+#### Scenario: Agent Execution
+- GIVEN an agent receives AgentInput
+- WHEN `execute()` is called
+- THEN it yields AgentEvent stream (thinking, action, result, done)
+- AND emits `agent:start` on begin
+- AND emits `agent:done` on completion
+
+#### Scenario: Agent Interruption
+- GIVEN an agent is executing
+- WHEN `stop()` is called
+- THEN execution halts within 500ms
+- AND `agent:done` is emitted with status 'cancelled'
+
+#### Scenario: Agent Health Check
+- GIVEN an agent is registered
+- WHEN `health()` is called
+- THEN it returns status: 'healthy' | 'degraded' | 'unhealthy'
+
+### Requirement: Orchestrator
+The system SHALL provide an Orchestrator that routes requests to appropriate agents.
+
+#### Scenario: Intent Classification
+- GIVEN a user request
+- WHEN the Orchestrator processes it
+- THEN it classifies the intent (file-op, web-query, info-query, complex-task)
+- AND selects the appropriate agent
+- AND emits `core:orchestrator:route`
+
+#### Scenario: Single Agent Routing
+- GIVEN a simple request ("what's the weather")
+- WHEN the Orchestrator classifies it
+- THEN it routes to Info-Agent directly
+- AND emits `agent:start` for Info-Agent
+
+#### Scenario: Multi-Agent Planning
+- GIVEN a complex request ("research X and save to file")
+- WHEN the Orchestrator classifies it
+- THEN it creates a plan with multiple steps
+- AND emits `core:orchestrator:plan`
+- AND executes steps sequentially
+- AND aggregates results
+
+#### Scenario: Clarification Needed
+- GIVEN an ambiguous request
+- WHEN the Orchestrator cannot classify with >80% confidence
+- THEN it emits `agent:needs-human`
+- AND asks the user for clarification via `ui:message:out`
+
+### Requirement: Agent Registry
+The system SHALL maintain a registry of all available agents.
 
 #### Scenario: Agent Registration
 - GIVEN a new agent is implemented
-- WHEN the agent calls `agent:register` with name, description, capabilities
-- THEN the Orchestrator adds it to the available agents registry
-- AND the agent appears in `skills:registry:list` results
+- WHEN it calls `register()`
+- THEN it appears in the registry with name, description, capabilities
+- AND the Orchestrator can route to it
 
-#### Scenario: Agent Execution
-- GIVEN an agent receives an `agent:start` event
-- WHEN the agent processes the task
-- THEN it emits `agent:progress` events for each step
-- AND emits `agent:result` or `agent:error` on completion
-- AND emits `agent:done` as the final event
+#### Scenario: Agent Discovery
+- GIVEN the Orchestrator needs to find an agent
+- WHEN it searches the registry
+- THEN it matches by capabilities and intent
+- AND returns the best matching agent
 
-#### Scenario: Agent Interruption
-- GIVEN an agent is running (`agent:start` emitted)
-- WHEN an `agent:stop` event is received
-- THEN the agent SHALL stop execution within 500ms
-- AND emit `agent:done` with status 'cancelled'
+### Requirement: Session Manager
+The system SHALL manage sessions with lifecycle and context.
 
-### Requirement: OS-Agent
-The system SHALL provide an OS-Agent for file and system operations. OS-Agent executes commands in an isolated sandbox environment.
+#### Scenario: Session Creation
+- GIVEN a new user interaction
+- WHEN `session:create` is emitted
+- THEN a new session is created with unique ID
+- AND session file is initialized
+- AND default settings are applied
 
-#### Scenario: File Operation
-- GIVEN a user requests "Create archive of Documents folder"
-- WHEN the Orchestrator routes to OS-Agent
-- THEN OS-Agent generates a safe command (tar/zip)
-- AND executes it in sandbox
-- AND returns stdout/stderr via `agent:os:result`
+#### Scenario: Session Context Update
+- GIVEN an active session
+- WHEN context changes (new agent, new skill loaded)
+- THEN `session:context:update` is emitted
+- AND the session file is updated
 
-#### Scenario: Destructive Command Prevention
-- GIVEN a command that deletes system files
-- WHEN OS-Agent validates the command
-- THEN it SHALL reject the command
-- AND emit `agent:error` with code 'FORBIDDEN_COMMAND'
-- AND suggest a safer alternative
+#### Scenario: Session Timeout
+- GIVEN an idle session (no activity for 30 min)
+- WHEN timeout is reached
+- THEN `session:timeout` is emitted
+- AND session is saved to long-term memory
+- AND session status changes to 'idle'
 
-### Requirement: Web-Agent
-The system SHALL provide a Web-Agent for browser automation using Playwright in headless mode.
-
-#### Scenario: Web Navigation
-- GIVEN a user requests "Check weather on gismeteo.ru"
-- WHEN the Orchestrator routes to Web-Agent
-- THEN Web-Agent opens headless Chrome via Playwright
-- AND navigates to the URL
-- AND extracts DOM as lightweight markdown/JSON
-- AND returns extracted data via `agent:web:extract`
-
-#### Scenario: Web Action
-- GIVEN a user requests "Search for X on site Y"
-- WHEN Web-Agent is on the target page
-- THEN it identifies the search input via DOM analysis
-- AND emits `agent:web:action` with click/type commands
-- AND extracts results after action completion
-
-### Requirement: Info-Agent
-The system SHALL provide an Info-Agent for structured information queries (weather, time, calculations).
-
-#### Scenario: Weather Query
-- GIVEN a user requests "What's the weather in Moscow"
-- WHEN the Orchestrator routes to Info-Agent
-- THEN Info-Agent queries a weather API
-- AND returns structured data via `agent:info:response`
-
-### Requirement: Error-Agent
-The system SHALL provide a dedicated Error-Agent for centralized error handling, recovery strategies, and circuit breaking.
-
-#### Scenario: LLM Timeout
-- GIVEN an LLM request exceeds timeout
-- WHEN `core:llm:error` is emitted with code 'TIMEOUT'
-- THEN Error-Agent evaluates retry strategy
-- AND emits `error:retry` with exponential backoff
-- OR emits `core:llm:fallback` to switch provider
-
-#### Scenario: Circuit Breaker
-- GIVEN an agent fails 3 consecutive times
-- WHEN Error-Agent detects the pattern
-- THEN it emits `error:circuit:open` for that agent
-- AND routes subsequent requests to fallback
-- AND emits `error:circuit:close` after cooldown period
-
-#### Scenario: Unrecoverable Error
-- GIVEN an error marked as `recoverable: false`
-- WHEN Error-Agent receives it
-- THEN it emits `agent:error:fatal`
-- AND notifies user via `ui:error:show`
-- AND waits for human input via `agent:needs-human`
-
-### Requirement: Memory-Agent
-The system SHALL provide a Memory-Agent for managing session and long-term memory.
-
-#### Scenario: Session Persistence
-- GIVEN a session is active
-- WHEN `memory:session:save` is triggered
-- THEN Memory-Agent writes current context to `memory/sessions/{id}.md`
-- AND updates the search index
-
-#### Scenario: Long-term Search
-- GIVEN the Orchestrator needs historical context
-- WHEN `memory:longterm:search` is emitted with a query
-- THEN Memory-Agent searches the FTS index
-- AND returns relevant fragments ranked by relevance
-- AND emits `memory:longterm:read` with results
+#### Scenario: Session Destroy
+- GIVEN a closed session
+- WHEN `session:destroy` is emitted
+- THEN session memory is consolidated
+- AND session file is archived
+- AND resources are freed
