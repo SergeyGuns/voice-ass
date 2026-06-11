@@ -66,8 +66,9 @@ if (process.env.OPENAI_API_KEY) {
   voicePipeline = new VoicePipeline({ stt, tts, orchestrator });
   voicePipeline.setSession(session);
   log.info('Voice pipeline initialized (OpenAI STT + TTS)');
-} else {
-  log.info('Voice pipeline not initialized (set OPENAI_API_KEY for STT/TTS)');
+} else if (process.env.OPENROUTER_API_KEY) {
+  // OpenRouter supports LLM but not TTS — initialize without voice
+  log.info('Voice pipeline: OpenRouter has no TTS. Set OPENAI_API_KEY for full voice.');
 }
 
 // Session timeout checker (every 60s)

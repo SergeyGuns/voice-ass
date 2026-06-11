@@ -38,7 +38,7 @@ export class OpenAITTS implements TTSProvider {
         model: this.model,
         input: text,
         voice: this.voice,
-        response_format: 'opus',
+        response_format: this.baseUrl.includes('openrouter') ? 'mp3' : 'opus',
       }),
       signal: AbortSignal.timeout(30000),
     });
