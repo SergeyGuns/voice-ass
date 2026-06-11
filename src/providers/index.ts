@@ -19,8 +19,10 @@ export function createDefaultRouter(): LLMRouter {
       name: 'openrouter',
       baseURL: 'https://openrouter.ai/api/v1',
       apiKey: process.env.OPENROUTER_API_KEY,
-      models: ['auto', 'qwen/qwen3-coder-next:free', 'nvidia/nemotron-3-8b:free'],
-      defaultModel: 'auto',
+      models: ['qwen/qwen3-8b:free', 'nvidia/nemotron-3-8b:free', 'google/gemini-2.0-flash:free'],
+      defaultModel: 'qwen/qwen3-8b:free',
+      timeout: 60000,
+      maxRetries: 3,
     }));
     log.info('OpenRouter provider configured');
   }
