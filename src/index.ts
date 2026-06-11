@@ -12,6 +12,9 @@ import { WebAgent } from './agents/web-agent.js';
 import { InfoAgent } from './agents/info-agent.js';
 import { ErrorAgent } from './agents/error-agent.js';
 import { createDefaultRouter } from './providers/index.js';
+import { VoicePipeline } from './voice/pipeline.js';
+import { WhisperAPI } from './voice/stt.js';
+import { OpenAITTS } from './voice/tts.js';
 
 const logLevel = process.env.LOG_LEVEL || 'INFO';
 createLogger(logLevel);
@@ -55,6 +58,18 @@ const session = sessionManager.create(
 
 log.info({ sessionId: session.id }, 'Default session created');
 
+// Initialize voice pipeline (if STT/TTS keys available)
+let voicePipeline: VoicePipeline | null = null;
+if (process.env.OPENAI_API_KEY) {
+  const stt = new WhisperAPI({ apiKey: process.env.OPENAI_API_KEY });
+  const tts = new OpenAITTS({ apiKey: process.env.OPENAI_API_KEY, voice: 'alloy' });
+  voicePipeline = new VoicePipeline({ stt, tts, orchestrator });
+  voicePipeline.setSession(session);
+  log.info('Voice pipeline initialized (OpenAI STT + TTS)');
+} else {
+  log.info('Voice pipeline not initialized (set OPENAI_API_KEY for STT/TTS)');
+}
+
 // Session timeout checker (every 60s)
 setInterval(() => sessionManager.checkTimeouts(), 60000);
 
@@ -79,4 +94,5 @@ export {
   infoAgent,
   errorAgent,
   router,
+  voicePipeline,
 };
