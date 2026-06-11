@@ -1,0 +1,19 @@
+schema: spec-driven
+context: |
+  Project: voice-ass — Voice Assistant application
+  Tech stack: TypeScript, Node.js, React
+  API style: RESTful, JSON responses
+  Testing: node:test (native), zero-dependency core
+  Style: ESLint + Prettier, strict TypeScript
+  Platform: Web-based MVP
+rules:
+  proposal:
+    - Include rollback plan
+    - Identify affected teams
+  specs:
+    - Use Given/When/Then format for scenarios
+  design:
+    - Include sequence diagrams for complex flows
+    - Document data migration steps
+  tasks:
+    - Each task must be independently deployable
