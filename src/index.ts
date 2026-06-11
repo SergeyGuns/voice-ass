@@ -58,18 +58,33 @@ const session = sessionManager.create(
 
 log.info({ sessionId: session.id }, 'Default session created');
 
-// Initialize voice pipeline (if STT/TTS keys available)
+// Initialize voice pipeline (prefers local backend, falls back to API keys)
 let voicePipeline: VoicePipeline | null = null;
-if (process.env.OPENAI_API_KEY) {
-  const stt = new WhisperAPI({ apiKey: process.env.OPENAI_API_KEY });
-  const tts = new OpenAITTS({ apiKey: process.env.OPENAI_API_KEY, voice: 'alloy' });
-  voicePipeline = new VoicePipeline({ stt, tts, orchestrator });
-  voicePipeline.setSession(session);
-  log.info('Voice pipeline initialized (OpenAI STT + TTS)');
-} else if (process.env.OPENROUTER_API_KEY) {
-  // OpenRouter supports LLM but not TTS — initialize without voice
-  log.info('Voice pipeline: OpenRouter has no TTS. Set OPENAI_API_KEY for full voice.');
-}
+
+import { LocalSTT, LocalTTS } from './voice/local-backend.js';
+
+const localBackend = process.env.LOCAL_VOICE_BACKEND || 'http://localhost:3210';
+const localStt = new LocalSTT({ baseUrl: localBackend });
+const localTts = new LocalTTS({ baseUrl: localBackend, voice: 'en-US-AriaNeural' });
+
+// Check if local backend is available, otherwise fall back to API keys
+localStt.isAvailable().then(async (localAvailable) => {
+  if (localAvailable) {
+    voicePipeline = new VoicePipeline({ stt: localStt, tts: localTts, orchestrator });
+    voicePipeline.setSession(session);
+    log.info('Voice pipeline initialized (local backend: whisper.cpp + edge-tts)');
+  } else if (process.env.OPENAI_API_KEY) {
+    const stt = new WhisperAPI({ apiKey: process.env.OPENAI_API_KEY });
+    const tts = new OpenAITTS({ apiKey: process.env.OPENAI_API_KEY, voice: 'alloy' });
+    voicePipeline = new VoicePipeline({ stt, tts, orchestrator });
+    voicePipeline.setSession(session);
+    log.info('Voice pipeline initialized (OpenAI API STT + TTS)');
+  } else {
+    log.info('Voice pipeline: no local backend or API keys. Set LOCAL_VOICE_BACKEND or OPENAI_API_KEY.');
+  }
+}).catch(() => {
+  log.info('Voice pipeline: local backend not available');
+});
 
 // Session timeout checker (every 60s)
 setInterval(() => sessionManager.checkTimeouts(), 60000);
