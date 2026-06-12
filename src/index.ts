@@ -53,7 +53,7 @@ log.info({ agents: agentRegistry.list().map(a => a.name) }, 'Agents registered')
 // Create default session
 const session = sessionManager.create(
   { name: 'user', preferences: {} },
-  { llmProvider: 'openrouter', llmModel: 'auto', voiceEnabled: true, logLevel: 'INFO' }
+  { llmProvider: 'openrouter', llmModel: 'auto', voiceEnabled: true, logLevel: 'INFO', audioInput: 'default', audioOutput: 'default' }
 );
 
 log.info({ sessionId: session.id }, 'Default session created');

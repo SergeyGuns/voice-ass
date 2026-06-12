@@ -75,6 +75,11 @@ export type EventType =
   | 'ui:voice:stop'
   | 'ui:status:update'
   | 'ui:error:show'
+  | 'ui:settings:change'
+  // Audio
+  | 'ui:audio:input:changed'
+  | 'ui:audio:output:changed'
+  | 'ui:audio:devices:refreshed'
   // Log
   | 'log:level:set'
   | 'log:flush'

@@ -47,6 +47,8 @@ export class SessionManager {
         llmModel: settings?.llmModel || 'auto',
         voiceEnabled: settings?.voiceEnabled ?? true,
         logLevel: settings?.logLevel || 'INFO',
+        audioInput: 'default',
+        audioOutput: 'default',
       },
     };
 

@@ -5,6 +5,12 @@ const path = require('path');
 
 let mainWindow = null;
 
+// Audio device settings (stored per-session in memory)
+let audioSettings = {
+  input: 'default',
+  output: 'default',
+};
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 900,
@@ -39,7 +45,8 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
-// IPC handlers
+// ─── Voice IPC ──────────────────────────────────────────────
+
 ipcMain.handle('voice:start', async () => {
   // TODO: Start voice capture
   return { status: 'started' };
@@ -54,3 +61,29 @@ ipcMain.handle('chat:send', async (event, message) => {
   // TODO: Send to voice pipeline
   return { status: 'sent', message };
 });
+
+// ─── Audio Device IPC ───────────────────────────────────────
+
+ipcMain.handle('audio:getDevices', async () => {
+  // Renderer will use navigator.mediaDevices.enumerateDevices()
+  // Main process returns current settings; renderer enumerates
+  return {
+    input: audioSettings.input,
+    output: audioSettings.output,
+  };
+});
+
+ipcMain.handle('audio:setInput', async (event, deviceId) => {
+  audioSettings.input = deviceId;
+  console.log(`Audio input set to: ${deviceId}`);
+  return { success: true, deviceId };
+});
+
+ipcMain.handle('audio:setOutput', async (event, deviceId) => {
+  audioSettings.output = deviceId;
+  console.log(`Audio output set to: ${deviceId}`);
+  return { success: true, deviceId };
+});
+
+// Export for use by voice pipeline
+module.exports = { audioSettings };

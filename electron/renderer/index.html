@@ -7,15 +7,81 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1a1a2e; color: #eee; height: 100vh; display: flex; flex-direction: column; }
-    .header { padding: 16px 24px; background: #16213e; border-bottom: 1px solid #0f3460; display: flex; align-items: center; justify-content: space-between; }
-    .header h1 { font-size: 18px; color: #e94560; }
+
+    /* Header */
+    .header {
+      padding: 12px 24px;
+      background: #16213e;
+      border-bottom: 1px solid #0f3460;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header h1 { font-size: 18px; color: #e94560; white-space: nowrap; }
     .status { font-size: 12px; color: #888; }
     .status.active { color: #4ecca3; }
+
+    /* Audio device selectors */
+    .audio-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .audio-select-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .audio-select-group label {
+      font-size: 12px;
+      color: #888;
+      white-space: nowrap;
+    }
+    .audio-select {
+      padding: 6px 10px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #1a1a2e;
+      color: #eee;
+      font-size: 12px;
+      min-width: 140px;
+      max-width: 200px;
+      cursor: pointer;
+      outline: none;
+    }
+    .audio-select:focus { border-color: #e94560; }
+    .audio-select option {
+      background: #1a1a2e;
+      color: #eee;
+    }
+    .btn-icon {
+      padding: 6px 10px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #1a1a2e;
+      color: #eee;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .btn-icon:hover { background: #0f3460; border-color: #e94560; }
+
+    /* Chat */
     .chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
     .message { max-width: 80%; padding: 12px 16px; border-radius: 12px; line-height: 1.5; }
     .message.user { align-self: flex-end; background: #0f3460; }
     .message.assistant { align-self: flex-start; background: #16213e; border: 1px solid #0f3460; }
     .message.error { align-self: center; background: #e9456033; border: 1px solid #e94560; }
+
+    /* Input area */
     .input-area { padding: 16px 24px; background: #16213e; border-top: 1px solid #0f3460; display: flex; gap: 12px; align-items: center; }
     .input-area input { flex: 1; padding: 12px 16px; border: 1px solid #0f3460; border-radius: 8px; background: #1a1a2e; color: #eee; font-size: 14px; outline: none; }
     .input-area input:focus { border-color: #e94560; }
@@ -27,12 +93,48 @@
     .btn-recording { background: #e94560; color: white; animation: pulse 1s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
     .voice-level { width: 4px; height: 24px; background: #0f3460; border-radius: 2px; transition: all 0.1s; }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      top: 70px;
+      right: 24px;
+      padding: 10px 16px;
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #eee;
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+    .toast.error { border-color: #e94560; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h1>Voice Agent OS</h1>
-    <span class="status" id="status">Connecting...</span>
+    <div class="header-left">
+      <h1>Voice Agent OS</h1>
+      <span class="status" id="status">Connecting...</span>
+    </div>
+    <div class="audio-controls">
+      <div class="audio-select-group">
+        <label for="inputDevice">🎤</label>
+        <select class="audio-select" id="inputDevice" onchange="changeInputDevice(this.value)">
+          <option value="default">Default microphone</option>
+        </select>
+      </div>
+      <div class="audio-select-group">
+        <label for="outputDevice">🔊</label>
+        <select class="audio-select" id="outputDevice" onchange="changeOutputDevice(this.value)">
+          <option value="default">Default speakers</option>
+        </select>
+      </div>
+      <button class="btn-icon" id="refreshDevices" onclick="refreshDevices()" title="Refresh device list">🔄</button>
+    </div>
   </div>
 
   <div class="chat" id="chat">
@@ -45,12 +147,91 @@
     <button class="btn btn-primary" onclick="sendMessage()">Send</button>
   </div>
 
+  <div class="toast" id="toast"></div>
+
   <script>
     const chat = document.getElementById('chat');
     const input = document.getElementById('messageInput');
     const status = document.getElementById('status');
     const micBtn = document.getElementById('micBtn');
+    const inputSelect = document.getElementById('inputDevice');
+    const outputSelect = document.getElementById('outputDevice');
+    const toast = document.getElementById('toast');
     let isRecording = false;
+
+    // ─── Audio Device Management ─────────────────────────────
+
+    async function enumerateDevices() {
+      try {
+        // Request microphone permission first to get device labels
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(t => t.stop()); // We just needed permission
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const inputs = devices.filter(d => d.kind === 'audioinput');
+        const outputs = devices.filter(d => d.kind === 'audiooutput');
+
+        populateSelect(inputSelect, inputs, 'default', 'Default microphone');
+        populateSelect(outputSelect, outputs, 'default', 'Default speakers');
+
+        return { inputs, outputs };
+      } catch (err) {
+        console.warn('Cannot enumerate devices:', err.message);
+        showToast('Grant microphone access to see device names', 'error');
+        return { inputs: [], outputs: [] };
+      }
+    }
+
+    function populateSelect(select, devices, defaultValue, defaultLabel) {
+      // Keep default option, remove device options
+      select.innerHTML = `<option value="${defaultValue}">${defaultLabel}</option>`;
+      for (const device of devices) {
+        const opt = document.createElement('option');
+        opt.value = device.deviceId;
+        opt.textContent = device.label || `${device.kind} (${device.deviceId.slice(0, 8)}...)`;
+        select.appendChild(opt);
+      }
+    }
+
+    async function changeInputDevice(deviceId) {
+      console.log('Input device changed:', deviceId);
+      if (window.voiceAPI) {
+        try {
+          await window.voiceAPI.setAudioInput(deviceId);
+          showToast('Microphone changed');
+        } catch (err) {
+          showToast('Failed to change microphone', 'error');
+        }
+      }
+    }
+
+    async function changeOutputDevice(deviceId) {
+      console.log('Output device changed:', deviceId);
+      if (window.voiceAPI) {
+        try {
+          await window.voiceAPI.setAudioOutput(deviceId);
+          showToast('Output device changed');
+        } catch (err) {
+          showToast('Failed to change output device', 'error');
+        }
+      }
+    }
+
+    async function refreshDevices() {
+      const btn = document.getElementById('refreshDevices');
+      btn.style.opacity = '0.5';
+      await enumerateDevices();
+      btn.style.opacity = '1';
+      showToast('Device list refreshed');
+    }
+
+    function showToast(message, type = '') {
+      toast.textContent = message;
+      toast.className = 'toast show' + (type ? ' ' + type : '');
+      setTimeout(() => { toast.className = 'toast'; }, 2500);
+    }
+
+    // ─── Chat ─────────────────────────────────────────────────
 
     function addMessage(role, text) {
       const div = document.createElement('div');
@@ -95,9 +276,22 @@
       }
     }
 
-    // Initialize
-    status.textContent = 'Ready';
-    status.className = 'status active';
+    // ─── Initialize ───────────────────────────────────────────
+
+    async function init() {
+      status.textContent = 'Ready';
+      status.className = 'status active';
+      await enumerateDevices();
+
+      // Listen for device changes (e.g., plugging in headphones)
+      if (navigator.mediaDevices) {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+          refreshDevices();
+        });
+      }
+    }
+
+    init();
   </script>
 </body>
 </html>

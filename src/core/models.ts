@@ -99,6 +99,8 @@ export interface SessionSettings {
   llmModel: string;
   voiceEnabled: boolean;
   logLevel: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
+  audioInput: string;
+  audioOutput: string;
 }
 
 export interface AgentContext {
