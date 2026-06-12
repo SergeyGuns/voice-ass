@@ -61,6 +61,139 @@
       background: #1a1a2e;
       color: #eee;
     }
+
+    /* LLM model selector */
+    .llm-select {
+      padding: 6px 10px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #1a1a2e;
+      color: #4ecca3;
+      font-size: 12px;
+      min-width: 200px;
+      max-width: 280px;
+      cursor: pointer;
+      outline: none;
+    }
+    .llm-select:focus { border-color: #4ecca3; }
+    .llm-select option {
+      background: #1a1a2e;
+      color: #eee;
+    }
+
+    /* Settings modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: #16213e;
+      border: 1px solid #0f3460;
+      border-radius: 12px;
+      width: 560px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #0f3460;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h2 { font-size: 16px; color: #e94560; }
+    .modal-close {
+      background: none;
+      border: none;
+      color: #888;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+    .modal-close:hover { color: #e94560; }
+    .modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid #0f3460;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .form-group {
+      margin-bottom: 12px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 4px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #1a1a2e;
+      color: #eee;
+      font-size: 13px;
+      outline: none;
+    }
+    .form-group input:focus { border-color: #e94560; }
+    .provider-card {
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .provider-card .provider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .provider-card .provider-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #4ecca3;
+    }
+    .provider-card .provider-status {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+    .provider-status.healthy { background: #4ecca333; color: #4ecca3; }
+    .provider-status.unhealthy { background: #e9456033; color: #e94560; }
+    .provider-status.loading { background: #88888833; color: #888; }
+    .provider-models {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 6px;
+    }
+    .btn-small {
+      padding: 4px 10px;
+      font-size: 11px;
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      background: #1a1a2e;
+      color: #eee;
+      cursor: pointer;
+    }
+    .btn-small:hover { border-color: #e94560; }
+    .btn-small.danger { border-color: #e94560; }
+    .btn-small.danger:hover { background: #e9456033; }
     .btn-icon {
       padding: 6px 10px;
       border: 1px solid #0f3460;
@@ -121,6 +254,15 @@
       <span class="status" id="status">Connecting...</span>
     </div>
     <div class="audio-controls">
+      <!-- LLM Model selector -->
+      <div class="audio-select-group">
+        <label for="llmModel">🧠</label>
+        <select class="llm-select" id="llmModel" onchange="changeLLMModel(this.value)">
+          <option value="">Loading models...</option>
+        </select>
+        <button class="btn-icon" onclick="refreshLLMModels()" title="Refresh models">🔄</button>
+        <button class="btn-icon" onclick="openLLMSettings()" title="LLM Settings">⚙️</button>
+      </div>
       <div class="audio-select-group">
         <label for="inputDevice">🎤</label>
         <select class="audio-select" id="inputDevice" onchange="changeInputDevice(this.value)">
@@ -133,7 +275,7 @@
           <option value="default">Default speakers</option>
         </select>
       </div>
-      <button class="btn-icon" id="refreshDevices" onclick="refreshDevices()" title="Refresh device list">🔄</button>
+      <button class="btn-icon" id="refreshDevices" onclick="refreshDevices()" title="Refresh device list">🎧</button>
     </div>
   </div>
 
@@ -148,6 +290,45 @@
   </div>
 
   <div class="toast" id="toast"></div>
+
+  <!-- ─── LLM Settings Modal ──────────────────────────────────── -->
+  <div class="modal-overlay" id="llmSettingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ LLM Settings</h2>
+        <button class="modal-close" onclick="closeLLMSettings()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="providersList"></div>
+        <hr style="border-color: #0f3460; margin: 16px 0;">
+        <h3 style="font-size: 14px; color: #4ecca3; margin-bottom: 12px;">+ Add Provider</h3>
+        <div class="form-group">
+          <label>Provider Name</label>
+          <input type="text" id="newProviderName" placeholder="e.g. openrouter, lmstudio, ollama">
+        </div>
+        <div class="form-group">
+          <label>Base URL</label>
+          <input type="text" id="newProviderURL" placeholder="e.g. https://openrouter.ai/api/v1">
+        </div>
+        <div class="form-group">
+          <label>API Key</label>
+          <input type="password" id="newProviderKey" placeholder="sk-...">
+        </div>
+        <div class="form-group">
+          <label>Models (comma-separated)</label>
+          <input type="text" id="newProviderModels" placeholder="e.g. qwen/qwen3-8b:free, nvidia/nemotron-3-8b:free">
+        </div>
+        <div class="form-group">
+          <label>Default Model</label>
+          <input type="text" id="newProviderDefault" placeholder="e.g. qwen/qwen3-8b:free">
+        </div>
+        <button class="btn btn-primary" onclick="addProvider()" style="width: 100%; margin-top: 8px;">Add Provider</button>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeLLMSettings()">Close</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     const chat = document.getElementById('chat');
@@ -225,6 +406,159 @@
       showToast('Device list refreshed');
     }
 
+    // ─── LLM Model Management ────────────────────────────────
+
+    const llmSelect = document.getElementById('llmModel');
+
+    async function refreshLLMModels() {
+      if (!window.voiceAPI) {
+        llmSelect.innerHTML = '<option value="">API unavailable</option>';
+        return;
+      }
+      try {
+        const result = await window.voiceAPI.getAllModels();
+        const models = result?.models || [];
+        if (models.length === 0) {
+          llmSelect.innerHTML = '<option value="">No models — add provider</option>';
+          return;
+        }
+        llmSelect.innerHTML = '';
+        for (const m of models) {
+          const opt = document.createElement('option');
+          opt.value = `${m.provider}:${m.model}`;
+          opt.textContent = m.displayName || `${m.provider}:${m.model}`;
+          llmSelect.appendChild(opt);
+        }
+        showToast(`Loaded ${models.length} models`);
+      } catch (err) {
+        console.error('Failed to load LLM models:', err);
+        llmSelect.innerHTML = '<option value="">Error loading</option>';
+      }
+    }
+
+    async function changeLLMModel(value) {
+      if (!value || !window.voiceAPI) return;
+      try {
+        await window.voiceAPI.setActiveModel(value);
+        showToast(`Model: ${value}`);
+      } catch (err) {
+        showToast('Failed to set model', 'error');
+      }
+    }
+
+    function openLLMSettings() {
+      document.getElementById('llmSettingsModal').classList.add('open');
+      refreshLLMModels();
+      renderProviders();
+    }
+
+    function closeLLMSettings() {
+      document.getElementById('llmSettingsModal').classList.remove('open');
+    }
+
+    async function renderProviders() {
+      if (!window.voiceAPI) return;
+      const list = document.getElementById('providersList');
+      try {
+        const result = await window.voiceAPI.getProviders();
+        const providers = result?.providers || [];
+        if (providers.length === 0) {
+          list.innerHTML = '<p style="color: #888; font-size: 13px;">No providers configured yet.</p>';
+          return;
+        }
+        list.innerHTML = '<h3 style="font-size: 14px; color: #4ecca3; margin-bottom: 12px;">Configured Providers</h3>';
+        for (const p of providers) {
+          const card = document.createElement('div');
+          card.className = 'provider-card';
+          card.innerHTML = `
+            <div class="provider-header">
+              <span class="provider-name">${p.name}</span>
+              <span class="provider-status loading" id="status-${p.name}">● checking</span>
+            </div>
+            <div class="provider-models">${p.models?.join(', ') || 'no models'}</div>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn-small" onclick="pingProvider('${p.name}')">Ping</button>
+              <button class="btn-small danger" onclick="removeProvider('${p.name}')">Remove</button>
+            </div>
+          `;
+          list.appendChild(card);
+        }
+      } catch (err) {
+        list.innerHTML = '<p style="color: #e94560; font-size: 13px;">Error loading providers</p>';
+      }
+    }
+
+    async function pingProvider(name) {
+      if (!window.voiceAPI) return;
+      const el = document.getElementById(`status-${name}`);
+      if (el) { el.className = 'provider-status loading'; el.textContent = '● checking'; }
+      try {
+        const result = await window.voiceAPI.pingProvider(name);
+        if (el) {
+          el.className = result.success ? 'provider-status healthy' : 'provider-status unhealthy';
+          el.textContent = result.success ? `● ok (${result.latencyMs}ms)` : '● failed';
+        }
+      } catch (err) {
+        if (el) { el.className = 'provider-status unhealthy'; el.textContent = '● error'; }
+      }
+    }
+
+    async function removeProvider(name) {
+      if (!window.voiceAPI) return;
+      if (!confirm(`Remove provider "${name}"?`)) return;
+      try {
+        await window.voiceAPI.removeProvider(name);
+        showToast(`Provider ${name} removed`);
+        renderProviders();
+        refreshLLMModels();
+      } catch (err) {
+        showToast('Failed to remove provider', 'error');
+      }
+    }
+
+    async function addProvider() {
+      if (!window.voiceAPI) return;
+      const name = document.getElementById('newProviderName').value.trim();
+      const baseURL = document.getElementById('newProviderURL').value.trim();
+      const apiKey = document.getElementById('newProviderKey').value.trim();
+      const modelsStr = document.getElementById('newProviderModels').value.trim();
+      const defaultModel = document.getElementById('newProviderDefault').value.trim();
+
+      if (!name || !baseURL) {
+        showToast('Name and Base URL required', 'error');
+        return;
+      }
+
+      const models = modelsStr ? modelsStr.split(',').map(s => s.trim()).filter(Boolean) : [];
+      if (models.length === 0) {
+        showToast('At least one model required', 'error');
+        return;
+      }
+
+      try {
+        const result = await window.voiceAPI.addProvider({ name, baseURL, apiKey, models, defaultModel: defaultModel || models[0] });
+        if (result?.success) {
+          showToast(`Provider ${name} added`);
+          document.getElementById('newProviderName').value = '';
+          document.getElementById('newProviderURL').value = '';
+          document.getElementById('newProviderKey').value = '';
+          document.getElementById('newProviderModels').value = '';
+          document.getElementById('newProviderDefault').value = '';
+          renderProviders();
+          refreshLLMModels();
+        } else {
+          showToast(`Failed: ${result?.error || 'unknown error'}`, 'error');
+        }
+      } catch (err) {
+        showToast('Failed to add provider', 'error');
+      }
+    }
+
+    // Close modal on overlay click
+    document.getElementById('llmSettingsModal').addEventListener('click', function(e) {
+      if (e.target === this) closeLLMSettings();
+    });
+
     function showToast(message, type = '') {
       toast.textContent = message;
       toast.className = 'toast show' + (type ? ' ' + type : '');
@@ -282,6 +616,7 @@
       status.textContent = 'Ready';
       status.className = 'status active';
       await enumerateDevices();
+      await refreshLLMModels();
 
       // Listen for device changes (e.g., plugging in headphones)
       if (navigator.mediaDevices) {

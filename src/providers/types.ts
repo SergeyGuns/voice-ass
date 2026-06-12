@@ -1,8 +1,11 @@
 // src/providers/types.ts — LLM provider interfaces
 
+import type { ProviderConfig as _ProviderConfig } from '../core/models.js';
+export type ProviderConfig = _ProviderConfig;
+
 export interface LLMProvider {
   readonly name: string;
-  readonly models: string[];
+  models: string[];
 
   chat(request: ChatRequest): AsyncGenerator<ChatChunk>;
   complete(request: ChatRequest): Promise<string>;
@@ -55,14 +58,4 @@ export interface ModelInfo {
   name: string;
   contextLength: number;
   pricing: { prompt: string; completion: string };
-}
-
-export interface ProviderConfig {
-  name: string;
-  baseURL: string;
-  apiKey: string;
-  models: string[];
-  defaultModel: string;
-  timeout?: number;
-  maxRetries?: number;
 }

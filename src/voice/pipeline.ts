@@ -5,6 +5,7 @@ import type { STTProvider } from './stt.js';
 import type { TTSProvider } from './tts.js';
 import type { Orchestrator } from '../agents/orchestrator.js';
 import type { Session, AgentContext } from '../core/models.js';
+import type { LLMRouter } from '../providers/router.js';
 import { getLogger } from '../core/logger.js';
 import { router } from '../core/event-router.js';
 import { randomUUID } from 'node:crypto';
@@ -13,6 +14,7 @@ export class VoicePipeline {
   private stt: STTProvider;
   private tts: TTSProvider;
   private orchestrator: Orchestrator;
+  private llmRouter: LLMRouter | null = null;
   private session: Session | null = null;
   private state: VoiceState = 'idle';
   private currentAbortController: AbortController | null = null;
@@ -29,6 +31,10 @@ export class VoicePipeline {
 
   setSession(session: Session) {
     this.session = session;
+  }
+
+  setLLMRouter(router: LLMRouter) {
+    this.llmRouter = router;
   }
 
   getState(): VoiceState {

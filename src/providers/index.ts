@@ -2,7 +2,8 @@
 
 import { OpenAICompatibleProvider } from './openai-compatible.js';
 import { LLMRouter } from './router.js';
-import type { LLMProvider, ProviderConfig } from './types.js';
+import type { LLMProvider } from './types.js';
+import type { ProviderConfig } from '../core/models.js';
 import { getLogger } from '../core/logger.js';
 
 export { OpenAICompatibleProvider } from './openai-compatible.js';

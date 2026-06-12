@@ -1,5 +1,16 @@
 // src/core/models.ts — Data models
 
+export interface ProviderConfig {
+  name: string;
+  baseURL: string;
+  apiKey: string;
+  models: string[];
+  defaultModel: string;
+  timeout?: number;
+  maxRetries?: number;
+  enabled?: boolean;
+}
+
 export interface Request {
   id: string;
   sessionId: string;
@@ -101,6 +112,8 @@ export interface SessionSettings {
   logLevel: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
   audioInput: string;
   audioOutput: string;
+  activeModel: string;
+  llmProviders: ProviderConfig[];
 }
 
 export interface AgentContext {

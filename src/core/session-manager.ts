@@ -3,7 +3,7 @@
 import { randomUUID } from 'crypto';
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'fs';
 import { join } from 'path';
-import type { Session, SessionContext, UserProfile, SessionSettings } from './models.js';
+import type { Session, SessionContext, UserProfile, SessionSettings, ProviderConfig } from './models.js';
 import { getLogger } from './logger.js';
 import { router } from './event-router.js';
 
@@ -49,6 +49,8 @@ export class SessionManager {
         logLevel: settings?.logLevel || 'INFO',
         audioInput: 'default',
         audioOutput: 'default',
+        activeModel: 'openrouter:qwen/qwen3-8b:free',
+        llmProviders: [],
       },
     };
 

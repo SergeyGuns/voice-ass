@@ -11,6 +11,13 @@ let audioSettings = {
   output: 'default',
 };
 
+// LLM router instance – single shared router for the app
+const { LLMRouter } = require('../src/providers/router.js');
+const llmRouter = new LLMRouter();
+// Register default providers (e.g., OpenRouter, LM Studio) – can be extended via IPC later
+// Example placeholder registration (real config would come from session settings)
+// llmRouter.addProvider({ name: 'openrouter', baseURL: 'https://openrouter.ai/api/v1', apiKey: process.env.OPENROUTER_API_KEY || '', models: ['qwen/qwen3-8b:free'], defaultModel: 'qwen/qwen3-8b:free' });
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 900,
@@ -85,5 +92,39 @@ ipcMain.handle('audio:setOutput', async (event, deviceId) => {
   return { success: true, deviceId };
 });
 
-// Export for use by voice pipeline
-module.exports = { audioSettings };
+// ─── LLM Settings IPC ───────────────────────────────────────
+
+ipcMain.handle('llm:getAllModels', async () => {
+  return { models: llmRouter.getAllModels() };
+});
+
+ipcMain.handle('llm:getProviders', async () => {
+  return { providers: llmRouter.getProviders() };
+});
+
+ipcMain.handle('llm:addProvider', async (event, config) => {
+  try {
+    llmRouter.addProvider(config);
+    return { success: true };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+});
+
+ipcMain.handle('llm:removeProvider', async (event, name) => {
+  llmRouter.removeProvider(name);
+  return { success: true };
+});
+
+ipcMain.handle('llm:setActiveModel', async (event, model) => {
+  llmRouter.setActiveModel(model);
+  return { success: true };
+});
+
+ipcMain.handle('llm:pingProvider', async (event, name) => {
+  const result = await llmRouter.pingProvider(name);
+  return result;
+});
+
+// Export for use by other modules (e.g., session manager)
+module.exports = { audioSettings, llmRouter };

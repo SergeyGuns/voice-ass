@@ -53,10 +53,19 @@ log.info({ agents: agentRegistry.list().map(a => a.name) }, 'Agents registered')
 // Create default session
 const session = sessionManager.create(
   { name: 'user', preferences: {} },
-  { llmProvider: 'openrouter', llmModel: 'auto', voiceEnabled: true, logLevel: 'INFO', audioInput: 'default', audioOutput: 'default' }
+  {
+    llmProvider: 'openrouter',
+    llmModel: 'auto',
+    voiceEnabled: true,
+    logLevel: 'INFO' as const,
+    audioInput: 'default',
+    audioOutput: 'default',
+    activeModel: llmRouter.getActiveModel() || 'openrouter:qwen/qwen3-8b:free',
+    llmProviders: [],
+  }
 );
 
-log.info({ sessionId: session.id }, 'Default session created');
+log.info({ sessionId: session.id, activeModel: session.settings.activeModel }, 'Default session created');
 
 // Initialize voice pipeline (prefers local backend, falls back to API keys)
 let voicePipeline: VoicePipeline | null = null;
@@ -72,18 +81,24 @@ localStt.isAvailable().then(async (localAvailable) => {
   if (localAvailable) {
     voicePipeline = new VoicePipeline({ stt: localStt, tts: localTts, orchestrator });
     voicePipeline.setSession(session);
+    voicePipeline.setLLMRouter(llmRouter);
+    orchestrator.setLLMRouter(llmRouter);
     log.info('Voice pipeline initialized (local backend: whisper.cpp + edge-tts)');
   } else if (process.env.OPENAI_API_KEY) {
     const stt = new WhisperAPI({ apiKey: process.env.OPENAI_API_KEY });
     const tts = new OpenAITTS({ apiKey: process.env.OPENAI_API_KEY, voice: 'alloy' });
     voicePipeline = new VoicePipeline({ stt, tts, orchestrator });
     voicePipeline.setSession(session);
+    voicePipeline.setLLMRouter(llmRouter);
+    orchestrator.setLLMRouter(llmRouter);
     log.info('Voice pipeline initialized (OpenAI API STT + TTS)');
   } else {
     log.info('Voice pipeline: no local backend or API keys. Set LOCAL_VOICE_BACKEND or OPENAI_API_KEY.');
+    orchestrator.setLLMRouter(llmRouter);
   }
 }).catch(() => {
   log.info('Voice pipeline: local backend not available');
+  orchestrator.setLLMRouter(llmRouter);
 });
 
 // Session timeout checker (every 60s)

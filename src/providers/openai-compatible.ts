@@ -1,6 +1,7 @@
 // src/providers/openai-compatible.ts — Base OpenAI-compatible provider
 
-import type { LLMProvider, ChatRequest, ChatChunk, ModelInfo, ProviderConfig } from './types.js';
+import type { LLMProvider, ChatRequest, ChatChunk, ModelInfo } from './types.js';
+import type { ProviderConfig } from '../core/models.js';
 import { getLogger } from '../core/logger.js';
 
 export class OpenAICompatibleProvider implements LLMProvider {

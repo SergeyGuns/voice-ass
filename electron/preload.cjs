@@ -12,6 +12,14 @@ contextBridge.exposeInMainWorld('voiceAPI', {
   setAudioInput: (deviceId) => ipcRenderer.invoke('audio:setInput', deviceId),
   setAudioOutput: (deviceId) => ipcRenderer.invoke('audio:setOutput', deviceId),
 
+  // LLM management
+  getAllModels: () => ipcRenderer.invoke('llm:getAllModels'),
+  getProviders: () => ipcRenderer.invoke('llm:getProviders'),
+  addProvider: (config) => ipcRenderer.invoke('llm:addProvider', config),
+  removeProvider: (name) => ipcRenderer.invoke('llm:removeProvider', name),
+  setActiveModel: (model) => ipcRenderer.invoke('llm:setActiveModel', model),
+  pingProvider: (name) => ipcRenderer.invoke('llm:pingProvider', name),
+
   onVoiceEvent: (callback) => {
     ipcRenderer.on('voice:event', (event, data) => callback(data));
   },
@@ -19,3 +27,4 @@ contextBridge.exposeInMainWorld('voiceAPI', {
     ipcRenderer.on('chat:event', (event, data) => callback(data));
   },
 });
+

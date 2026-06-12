@@ -2,6 +2,7 @@
 
 import type { Agent, AgentInput, AgentEvent, HealthStatus } from './types.js';
 import type { LLMProvider, ChatRequest } from '../providers/types.js';
+import type { LLMRouter } from '../providers/router.js';
 import { getLogger } from '../core/logger.js';
 import { router } from '../core/event-router.js';
 import { agentRegistry } from './registry.js';
@@ -32,9 +33,14 @@ export class Orchestrator implements Agent {
   readonly capabilities = ['routing', 'planning', 'intent-classification'];
 
   private llm: LLMProvider;
+  private llmRouter: LLMRouter | null = null;
 
   constructor(llm: LLMProvider) {
     this.llm = llm;
+  }
+
+  setLLMRouter(router: LLMRouter) {
+    this.llmRouter = router;
   }
 
   async *execute(input: AgentInput): AsyncGenerator<AgentEvent> {
@@ -53,8 +59,9 @@ export class Orchestrator implements Agent {
       .join('\n');
 
     const prompt = SYSTEM_PROMPT.replace('{{AGENTS}}', agents);
+    const model = this.llmRouter?.getActiveModel() || input.context.session.settings.activeModel || 'auto';
     const request: ChatRequest = {
-      model: 'auto',
+      model,
       messages: [
         { role: 'system', content: prompt },
         { role: 'user', content: input.task },

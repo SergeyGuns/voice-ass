@@ -76,6 +76,12 @@ export type EventType =
   | 'ui:status:update'
   | 'ui:error:show'
   | 'ui:settings:change'
+  // LLM UI events
+  | 'ui:llm:model:changed'
+  | 'ui:llm:provider:added'
+  | 'ui:llm:provider:removed'
+  | 'ui:llm:settings:opened'
+  | 'ui:llm:settings:closed'
   // Audio
   | 'ui:audio:input:changed'
   | 'ui:audio:output:changed'
