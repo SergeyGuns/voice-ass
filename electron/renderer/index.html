@@ -227,6 +227,40 @@
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
     .voice-level { width: 4px; height: 24px; background: #0f3460; border-radius: 2px; transition: all 0.1s; }
 
+    /* Audio Visualizer */
+    .audio-visualizer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 12px;
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 8px;
+    }
+    .viz-label {
+      font-size: 10px;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      min-width: 28px;
+    }
+    .viz-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 24px;
+    }
+    .viz-bar {
+      width: 4px;
+      min-height: 2px;
+      border-radius: 2px;
+      transition: height 0.08s ease-out;
+    }
+    .viz-bar.input-bar { background: linear-gradient(to top, #e94560, #ff6b8a); }
+    .viz-bar.output-bar { background: linear-gradient(to top, #4ecca3, #7effd4); }
+    .viz-bar.active { opacity: 1; }
+    .viz-bar.inactive { opacity: 0.2; }
+
     /* Toast notification */
     .toast {
       position: fixed;
@@ -276,6 +310,31 @@
         </select>
       </div>
       <button class="btn-icon" id="refreshDevices" onclick="refreshDevices()" title="Refresh device list">🎧</button>
+      <!-- Audio Visualizer -->
+      <div class="audio-visualizer">
+        <span class="viz-label">In</span>
+        <div class="viz-bars" id="inputViz">
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+          <div class="viz-bar input-bar inactive" style="height:4px"></div>
+        </div>
+        <span class="viz-label">Out</span>
+        <div class="viz-bars" id="outputViz">
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+          <div class="viz-bar output-bar inactive" style="height:4px"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -559,6 +618,148 @@
       if (e.target === this) closeLLMSettings();
     });
 
+    // ─── Audio Visualizer ─────────────────────────────────────
+
+    let audioContext = null;
+    let inputAnalyser = null;
+    let outputAnalyser = null;
+    let inputSource = null;
+    let outputSource = null;
+    let visualizerAnimId = null;
+    let inputDeviceId = 'default';
+    let outputDeviceId = 'default';
+
+    const VIZ_BARS = 8;
+    const MAX_HEIGHT = 24;
+
+    function initAudioVisualizer() {
+      try {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        inputAnalyser = audioContext.createAnalyser();
+        inputAnalyser.fftSize = 64;
+        inputAnalyser.smoothingTimeConstant = 0.7;
+        outputAnalyser = audioContext.createAnalyser();
+        outputAnalyser.fftSize = 64;
+        outputAnalyser.smoothingTimeConstant = 0.7;
+      } catch (e) {
+        console.warn('AudioContext not available:', e.message);
+      }
+    }
+
+    async function startInputVisualization(deviceId) {
+      if (!audioContext) initAudioVisualizer();
+      if (!audioContext || !inputAnalyser) return;
+
+      // Stop previous stream
+      if (inputSource) {
+        try { inputSource.disconnect(); } catch(e) {}
+      }
+
+      try {
+        const constraints = deviceId && deviceId !== 'default'
+          ? { audio: { deviceId: { exact: deviceId } } }
+          : { audio: true };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        inputSource = audioContext.createMediaStreamSource(stream);
+        inputSource.connect(inputAnalyser);
+        inputDeviceId = deviceId || 'default';
+        startVizLoop();
+      } catch (e) {
+        console.warn('Cannot start input visualization:', e.message);
+      }
+    }
+
+    function startOutputVisualization() {
+      if (!audioContext) initAudioVisualizer();
+      if (!audioContext || !outputAnalyser) return;
+
+      // For output we use a workaround: create an oscillator connected to analyser
+      // In real implementation, output would come from voice pipeline audio playback
+      // Here we just show a placeholder that responds to TTS state
+      try {
+        const osc = audioContext.createOscillator();
+        osc.frequency.value = 0; // Silent
+        osc.connect(outputAnalyser);
+        osc.start();
+        outputSource = osc;
+      } catch (e) {
+        console.warn('Cannot start output visualization:', e.message);
+      }
+    }
+
+    function startVizLoop() {
+      if (visualizerAnimId) return;
+      const inputBars = document.querySelectorAll('#inputViz .viz-bar');
+      const outputBars = document.querySelectorAll('#outputViz .viz-bar');
+
+      function animate() {
+        visualizerAnimId = requestAnimationFrame(animate);
+
+        // Input levels
+        if (inputAnalyser) {
+          const data = new Uint8Array(inputAnalyser.frequencyBinCount);
+          inputAnalyser.getByteFrequencyData(data);
+          const step = Math.floor(data.length / VIZ_BARS);
+          inputBars.forEach((bar, i) => {
+            const val = data[i * step] || 0;
+            const h = Math.max(2, (val / 255) * MAX_HEIGHT);
+            bar.style.height = h + 'px';
+            bar.classList.toggle('active', val > 10);
+            bar.classList.toggle('inactive', val <= 10);
+          });
+        }
+
+        // Output levels (placeholder — would come from actual audio output)
+        if (outputAnalyser) {
+          const data = new Uint8Array(outputAnalyser.frequencyBinCount);
+          outputAnalyser.getByteFrequencyData(data);
+          const step = Math.floor(data.length / VIZ_BARS);
+          outputBars.forEach((bar, i) => {
+            const val = data[i * step] || 0;
+            const h = Math.max(2, (val / 255) * MAX_HEIGHT);
+            bar.style.height = h + 'px';
+            bar.classList.toggle('active', val > 10);
+            bar.classList.toggle('inactive', val <= 10);
+          });
+        }
+      }
+      animate();
+    }
+
+    function stopVizLoop() {
+      if (visualizerAnimId) {
+        cancelAnimationFrame(visualizerAnimId);
+        visualizerAnimId = null;
+      }
+      // Reset bars
+      document.querySelectorAll('.viz-bar').forEach(bar => {
+        bar.style.height = '4px';
+        bar.classList.remove('active');
+        bar.classList.add('inactive');
+      });
+    }
+
+    // Override changeInputDevice to also restart visualization
+    const origChangeInputDevice = changeInputDevice;
+    changeInputDevice = async function(deviceId) {
+      await origChangeInputDevice(deviceId);
+      if (isRecording) {
+        await startInputVisualization(deviceId);
+      }
+    };
+
+    // Override toggleVoice to start/stop visualization
+    const origToggleVoice = toggleVoice;
+    toggleVoice = function() {
+      origToggleVoice();
+      if (isRecording) {
+        startInputVisualization(inputDeviceId);
+        startOutputVisualization();
+      } else {
+        stopVizLoop();
+      }
+    };
+
     function showToast(message, type = '') {
       toast.textContent = message;
       toast.className = 'toast show' + (type ? ' ' + type : '');
@@ -617,6 +818,7 @@
       status.className = 'status active';
       await enumerateDevices();
       await refreshLLMModels();
+      initAudioVisualizer();
 
       // Listen for device changes (e.g., plugging in headphones)
       if (navigator.mediaDevices) {
